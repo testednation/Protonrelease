@@ -1,0 +1,37 @@
+name: Build Proton release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "New release tag to create, e.g. proton-11.0-2-custom1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out Proton and submodules
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Build distributable
+        run: make redist
+
+      - name: Package build
+        run: tar -czf proton-redist.tar.gz redist/
+
+      - name: Create release and attach build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          gh release create "$TAG" proton-redist.tar.gz \
+            --title "$TAG" \
+            --notes "Automated Proton build from commit $GITHUB_SHA."
